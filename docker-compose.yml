@@ -1,0 +1,219 @@
+services:
+  # ============================================================================
+  # Qdrant Vector Database
+  # ============================================================================
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: spatial-rag-qdrant
+    restart: unless-stopped
+    profiles: ["core"]
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+      - QDRANT__LOG_LEVEL=INFO
+
+  # ============================================================================
+  # FastAPI World Model API Server
+  # ============================================================================
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: spatial-rag-api
+    restart: unless-stopped
+    profiles: ["core", "api"]
+    depends_on:
+      - qdrant
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./checkpoints:/app/checkpoints:ro
+      - ./artifacts:/app/artifacts:ro
+      - ./src:/app/src:ro
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - Z_DIM=32
+      - ACTION_DIM=2
+      - TOPK=8
+      - IMAGE_SIZE=64
+      - USE_TINY_MODELS=true
+      - WM_CHECKPOINT_PATH=/app/checkpoints/model.pt
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # Next.js UI (Development)
+  # ============================================================================
+  ui:
+    image: node:20-alpine
+    container_name: spatial-rag-ui
+    working_dir: /app
+    profiles: ["ui"]
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./ui:/app
+      - ui_node_modules:/app/node_modules
+    environment:
+      - SPATIAL_RAG_BACKEND_URL=http://api:8080
+    command: sh -c "npm install && npm run dev"
+
+  # ============================================================================
+  # SHARED BASE IMAGE - Used by all Python/PyTorch services
+  # Build once, use everywhere!
+  # ============================================================================
+  base:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.experiment
+    image: spatial-rag-base:latest  # Named image for reuse
+    profiles: ["never"]  # Never auto-start, just for building
+    command: echo "Base image - not meant to run"
+
+  # ============================================================================
+  # Data Generation - Creates synthetic trajectory dataset
+  # ============================================================================
+  generate-data:
+    image: spatial-rag-base:latest  # REUSE base image
+    container_name: spatial-rag-datagen
+    profiles: ["data"]
+    volumes:
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./src:/app/src
+    command: python scripts/simulate_env.py --out data/trajectories --n 1200
+
+  # ============================================================================
+  # Training - Train models with synthetic or robot data
+  # ============================================================================
+  train:
+    image: spatial-rag-base:latest  # REUSE base image
+    container_name: spatial-rag-train
+    profiles: ["train"]
+    volumes:
+      - ./checkpoints:/app/checkpoints
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./src:/app/src
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+    command: python scripts/train_synthetic.py --data-path data/trajectories --epochs 10 --batch-size 16 --z-dim 32 --device cpu
+
+  # ============================================================================
+  # Experiment - Baseline vs Retrieval comparison
+  # ============================================================================
+  experiment:
+    image: spatial-rag-base:latest  # REUSE base image
+    container_name: spatial-rag-experiment
+    profiles: ["experiment"]
+    depends_on:
+      - qdrant
+    volumes:
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+      - ./checkpoints:/app/checkpoints
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./src:/app/src
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+    command: python scripts/experiment_retrieval_vs_baseline.py
+
+  # ============================================================================
+  # Reports - Generate PDF and HTML reports
+  # ============================================================================
+  reports:
+    image: spatial-rag-base:latest  # REUSE base image
+    container_name: spatial-rag-reports
+    profiles: ["reports"]
+    volumes:
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+      - ./scripts:/app/scripts
+      - ./src:/app/src
+    command: >
+      sh -c "
+        echo '=== Generating Reports ===' &&
+        python scripts/report_seaborn.py &&
+        python scripts/report_plotly_dashboard.py &&
+        echo '=== Done ==='
+      "
+
+  # ============================================================================
+  # Data Collection - For robot/camera data collection
+  # ============================================================================
+  collect:
+    image: spatial-rag-base:latest  # REUSE base image
+    container_name: spatial-rag-collect
+    profiles: ["collect"]
+    volumes:
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./src:/app/src
+    network_mode: host
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+    command: >
+      sh -c "
+        echo 'Data Collection Ready' &&
+        echo 'Use: docker compose run --rm collect python scripts/collect_robot_data.py --mode files ...' &&
+        tail -f /dev/null
+      "
+
+  # ============================================================================
+  # ROS2 Humble - Latent Publisher Node (Robotics Integration)
+  # ============================================================================
+  ros2:
+    build:
+      context: .
+      dockerfile: ros2_ws/Dockerfile
+    image: spatial-rag-ros2:latest  # Named for reuse
+    container_name: spatial-rag-ros2
+    profiles: ["ros2"]
+    network_mode: host  # Required for ROS2 DDS discovery
+    volumes:
+      - ./artifacts:/ros2_ws/artifacts:ro
+      - ./checkpoints:/ros2_ws/checkpoints:ro
+      - ./ros2_ws/src:/ros2_ws/src:ro  # Live code reload
+    environment:
+      - ROS_DOMAIN_ID=0
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    command: >
+      python3 /ros2_ws/src/spatial_rag_ros/spatial_rag_ros/latent_node.py
+        --model-path /ros2_ws/artifacts/encoder_transition.pt
+        --z-dim 32
+        --publish-rate 20.0
+
+  # ============================================================================
+  # ROS2 Bridge - HTTP-to-ROS2 Latent Vector Bridge (Windows accessible)
+  # ============================================================================
+  ros2-bridge:
+    image: spatial-rag-ros2:latest  # Reuse ROS2 image
+    container_name: spatial-rag-ros2-bridge
+    profiles: ["ros2"]
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./ros2_ws/src:/ros2_ws/src:ro
+    environment:
+      - ROS_DOMAIN_ID=0
+    command: >
+      python3 /ros2_ws/src/spatial_rag_ros/spatial_rag_ros/latent_bridge.py
+        --port 8082
+
+volumes:
+  qdrant_data:
+  ui_node_modules:

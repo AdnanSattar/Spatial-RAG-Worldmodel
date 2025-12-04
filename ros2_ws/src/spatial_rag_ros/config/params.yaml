@@ -1,0 +1,23 @@
+# Spatial-RAG Latent Publisher Parameters
+# 
+# These parameters can be loaded using:
+#   ros2 run spatial_rag_ros latent_publisher --ros-args --params-file /path/to/params.yaml
+
+latent_publisher:
+  ros__parameters:
+    # Model configuration
+    model_path: ""  # Path to TorchScript model (empty uses dummy encoder)
+    z_dim: 32       # Latent dimension
+    action_dim: 2   # Action vector dimension
+    
+    # Image processing
+    image_size: 64  # Input image size (H=W)
+    
+    # ROS configuration
+    publish_rate: 20.0  # Hz
+    camera_topic: "/camera/image_raw"
+    
+    # Inference
+    device: ""  # cuda/cpu, auto-detected if empty
+    use_transition: true  # Whether to predict next latent
+

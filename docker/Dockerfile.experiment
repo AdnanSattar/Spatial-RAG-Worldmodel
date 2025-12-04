@@ -1,0 +1,32 @@
+# Spatial-RAG World Model Experiment Container
+# Reproducible environment for latent world model experiments
+
+FROM python:3.10-slim
+
+# System dependencies for Pillow, Faiss, spatial libs
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    libopenblas-dev \
+    libjpeg-dev \
+    zlib1g-dev \
+    libgl1 \
+    libglib2.0-0 \
+    libspatialindex-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy project code
+COPY . /app/
+
+# Create output directories
+RUN mkdir -p /app/logs /app/reports /app/checkpoints /app/data
+
+# Default command
+CMD ["python", "scripts/experiment_retrieval_vs_baseline.py"]
+

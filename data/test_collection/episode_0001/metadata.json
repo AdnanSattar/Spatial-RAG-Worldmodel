@@ -1,0 +1,81 @@
+{
+  "episode_id": 1,
+  "num_steps": 5,
+  "steps": [
+    {
+      "id": "ep1_step0",
+      "image_path": "step_0000.png",
+      "action": [
+        0.0,
+        0.0
+      ],
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "metadata": {},
+      "timestamp": 1764832009.2006638
+    },
+    {
+      "id": "ep1_step1",
+      "image_path": "step_0001.png",
+      "action": 
+        0.0,
+        0.0
+      ],
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "metadata": {},
+      "timestamp": 1764832009.316147
+    },
+    {
+      "id": "ep1_step2",
+      "image_path": "step_0002.png",
+      "action": [
+        0.0,
+        0.0
+      ],
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "metadata": {},
+      "timestamp": 1764832009.4328568
+    },
+    {
+      "id": "ep1_step3",
+      "image_path": "step_0003.png",
+      "action": [
+        0.0,
+        0.0
+      ],
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "metadata": {},
+      "timestamp": 1764832009.549238
+    },
+    {
+      "id": "ep1_step4",
+      "image_path": "step_0004.png",
+      "action": [
+        0.0,
+        0.0
+      ],
+      "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "metadata": {},
+      "timestamp": 1764832009.6632292
+    }
+  ]
+}

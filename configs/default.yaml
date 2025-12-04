@@ -1,0 +1,95 @@
+# Spatial-RAG World Model Configuration
+# Default hyperparameters for training and inference
+
+# Model architecture
+model:
+  # Encoder
+  encoder:
+    z_dim: 512
+    pretrained: true
+    backbone: "resnet18"
+  
+  # Transition model
+  transition:
+    z_dim: 512
+    action_dim: 2
+    hidden_dim: 1024
+    n_layers: 2
+    n_heads: 8
+  
+  # Decoder
+  decoder:
+    z_dim: 512
+    out_channels: 3
+    fmap_dim: 512
+    output_size: 64  # Output image size
+
+# Memory and retrieval
+memory:
+  # Vector store backend: "qdrant" or "faiss"
+  backend: "qdrant"
+  
+  # Qdrant settings
+  qdrant:
+    host: "localhost"
+    port: 6333
+    collection_name: "latent_memory"
+  
+  # Faiss settings
+  faiss:
+    index_factory: "IVF100,Flat"
+    use_gpu: false
+  
+  # Retrieval settings
+  retrieval:
+    topk: 8
+    spatial_radius_m: 50.0
+    use_spatial_filter: true
+    h3_resolution: 9
+
+# Training
+training:
+  # Optimization
+  lr: 1e-4
+  batch_size: 32
+  epochs: 100
+  weight_decay: 1e-5
+  
+  # Loss weights
+  lambda_recon: 1.0
+  lambda_latent: 0.5
+  lambda_contrastive: 0.1
+  
+  # Checkpointing
+  ckpt_dir: "checkpoints"
+  save_every: 10
+  
+  # Data
+  data_path: "data/trajectories"
+  num_workers: 4
+
+# Experiment settings
+experiment:
+  # Comparison experiment
+  epochs: 6
+  batch_size: 32
+  z_dim: 32  # Smaller for quick experiments
+  action_dim: 2
+  retrieval_k: 4
+  
+  # Output
+  log_dir: "logs"
+  report_dir: "reports"
+
+# Inference
+inference:
+  device: "cpu"  # "cuda" or "cpu"
+  batch_size: 16
+
+# Synthetic simulator
+simulator:
+  img_size: 128
+  n_samples: 1200
+  seed: 42
+  output_dir: "data/trajectories"
+

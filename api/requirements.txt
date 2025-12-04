@@ -1,0 +1,20 @@
+# FastAPI World-Model Server Dependencies
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+
+# ML
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.24.0
+
+# Image processing
+pillow>=10.0.0
+imageio>=2.31.0
+
+# Vector database client
+qdrant-client>=1.7.0
+
+# Pydantic for schemas
+pydantic>=2.0.0
+
